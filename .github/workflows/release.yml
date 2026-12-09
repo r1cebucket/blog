@@ -1,0 +1,63 @@
+name: Build and Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      HUGO_VERSION: 0.172.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install Hugo extended
+        run: |
+          wget -q -O "${{ runner.temp }}/hugo.deb" \
+            "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_extended_${HUGO_VERSION}_linux-amd64.deb"
+          sudo dpkg -i "${{ runner.temp }}/hugo.deb"
+          hugo version
+
+      - name: Build
+        env:
+          HUGO_ENVIRONMENT: production
+        run: hugo --gc --minify --baseURL "https://covfefe.magicno.de/"
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          tar -czf dist/blog-static.tar.gz -C public .
+          cd dist && sha256sum blog-static.tar.gz > blog-static.tar.gz.sha256
+          tar -tzf blog-static.tar.gz | head -20
+          du -h blog-static.tar.gz
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "name=manual-$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.tag.outputs.name }}" \
+            dist/blog-static.tar.gz dist/blog-static.tar.gz.sha256 \
+            --title "${{ steps.tag.outputs.name }}" \
+            --notes "Static build of covfefe.magicno.de. Extract into the web root."

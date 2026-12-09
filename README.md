@@ -10,7 +10,8 @@ Personal blog built with Hugo and the PaperMod theme. Live at <https://covfefe.m
 |---|---|
 | Static site generator | Hugo 0.172.0, extended build in CI (amd64) |
 | Theme | [PaperMod](https://github.com/adityatelange/hugo-PaperMod), mounted as a git submodule |
-| Build and deploy | GitHub Actions builds the site, then rsync to a self-hosted server at `/srv/blog` |
+| Build | GitHub Actions builds on tag push and attaches a static tarball to a GitHub Release |
+| Deployment | Manual: download the release tarball, extract over `/srv/blog` on the server |
 | Hosting | Dockerized Caddy on that server, Let's Encrypt certificates issued automatically |
 | DNS | `covfefe.magicno.de`, managed by Cloudflare |
 
@@ -23,7 +24,7 @@ Personal blog built with Hugo and the PaperMod theme. Live at <https://covfefe.m
 | `archetypes/` | Templates used by `hugo new` |
 | `themes/PaperMod` | Theme, tracked as a submodule pointer |
 | `deploy/` | Server-side Caddy config and deployment notes |
-| `.github/workflows/deploy.yml` | Build and distribution pipeline on push to `main` |
+| `.github/workflows/release.yml` | Builds and publishes the static tarball on tag push |
 | `public/` | Build output, never committed |
 
 ## Running locally
@@ -44,18 +45,14 @@ hugo new content posts/my-post.md
 
 Posts with `draft = true` appear under `hugo server -D` but are left out of the build. Flip `draft` to `false` before publishing.
 
-## Build and release
+## Releasing
 
 ```bash
-hugo --gc --minify
+hugo --gc --minify          # local check, output in public/ (gitignored)
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
-Output goes to `public/`, which is for local preview only and excluded by `.gitignore`. Publishing means pushing to `main`:
+Pushing a `v*` tag triggers Actions, which builds the site and attaches `blog-static.tar.gz` plus a `.sha256` file to the release. Workflow dispatch (`Run workflow`) does the same with a `manual-<timestamp>` tag when you don't want to cut a version.
 
-```bash
-git add -A
-git commit -m "post: ..."
-git push
-```
-
-Actions then installs Hugo, builds the site, and `rsync --delete`s it to the server. Server directory setup, secrets, and the Caddy/Cloudflare certificate sequence are documented in [deploy/README.md](deploy/README.md).
+Deployment is manual and lives in [deploy/README.md](deploy/README.md): download the tarball, verify the checksum, rsync it into `/srv/blog`.

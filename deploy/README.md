@@ -2,7 +2,14 @@
 
 ## What this setup does
 
-GitHub Actions builds the Hugo site → rsync to `/srv/blog` on the server → Caddy in a container serves `covfefe.magicno.de`.
+GitHub Actions builds the site and publishes `blog-static.tar.gz` as a GitHub Release. You download that tarball on the server and extract it into `/srv/blog`, where Caddy serves it.
+
+This directory holds the server-side pieces:
+
+| File | Purpose |
+|---|---|
+| `Caddyfile` | Site block for `covfefe.magicno.de` |
+| `docker-compose.yml` | Standalone Caddy instance, for servers without one |
 
 ## One-time server setup
 
@@ -10,32 +17,31 @@ GitHub Actions builds the Hugo site → rsync to `/srv/blog` on the server → C
 sudo mkdir -p /srv/blog && sudo chown $USER:$USER /srv/blog
 ```
 
-Upload `deploy/` to the server, then start the container:
+Upload `deploy/` to the server and start Caddy (or wire the site block into an existing instance, see below):
 
 ```bash
 docker compose up -d
 ```
 
-## Deploy key
+## Deploying a release
 
-Generate a key pair locally:
+Run on the server:
 
 ```bash
-ssh-keygen -t ed25519 -C "gha-blog" -f blog_deploy -N ""
+cd /tmp
+base=https://github.com/r1cebucket/blog/releases/latest/download
+curl -fLO "$base/blog-static.tar.gz"
+curl -fLO "$base/blog-static.tar.gz.sha256"
+sha256sum -c blog-static.tar.gz.sha256
+
+rm -rf site && mkdir site
+tar -xzf blog-static.tar.gz -C site
+rsync -a --delete --chmod=D755,F644 site/ /srv/blog/
 ```
 
-- Append `blog_deploy.pub` to `~/.ssh/authorized_keys` on the server
-- Put the full text of the private key `blog_deploy` into the GitHub secret `SSH_KEY`
+For a specific version, swap `latest/download` for `download/v0.1.0`.
 
-## GitHub secrets
-
-| Name | Value |
-| --- | --- |
-| `SSH_HOST` | server address |
-| `SSH_USER` | SSH user |
-| `SSH_PORT` | SSH port |
-| `SSH_KEY` | full private key |
-| `DEPLOY_PATH` | `/srv/blog` |
+Caddy serves plain files: the swap is visible immediately, no reload needed.
 
 ## Using an existing Caddy container
 
@@ -53,6 +59,7 @@ Add an A record for `covfefe` pointing at the server's public IP. **Start with t
 
 ## Troubleshooting
 
-- `rsync` reports `mkpath` is unsupported → the server's rsync is older than 3.2.3; drop `--mkpath` and create the target directory yourself
+- The tarball extracts but pages 404 → check Caddy's `root` and the compose volume both point at `/srv/blog`
 - Caddy cannot obtain a certificate → check that port 80 is reachable and that the record is DNS-only
-- The container cannot read the files → check `/srv/blog` permissions and the mount path
+- `sha256sum -c` fails → the download was truncated; re-run the two `curl` commands
+- Old files survive a deploy → `rsync` without `--delete` leaves them; the command above includes it
