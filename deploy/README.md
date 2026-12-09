@@ -66,17 +66,19 @@ Add an A record for `covfefe` pointing at the server's public IP. **Start with t
 
 ## Automatic updates (optional)
 
-`scripts/deploy-from-release.sh` fetches only the release checksum, compares it with the last deployed one, and downloads the tarball only when they differ. Install it on the server:
+`scripts/deploy-from-release.sh` deploys the latest release into a target directory: it fetches only the release checksum, compares it with the one last deployed to that same directory, and downloads the tarball only when they differ.
 
 ```bash
 sudo install -m 755 scripts/deploy-from-release.sh /usr/local/bin/blog-deploy.sh
-sudo /usr/local/bin/blog-deploy.sh          # first run deploys immediately
+
+sudo /usr/local/bin/blog-deploy.sh /srv/blog          # explicit target
+cd /srv/blog && sudo /usr/local/bin/blog-deploy.sh    # or the current directory
 ```
 
-Run it hourly:
+Run it hourly. Cron runs with an unrelated working directory, so always pass the target explicitly:
 
 ```cron
-17 * * * * root /usr/local/bin/blog-deploy.sh >> /var/log/blog-deploy.log 2>&1
+17 * * * * root /usr/local/bin/blog-deploy.sh /srv/blog >> /var/log/blog-deploy.log 2>&1
 ```
 
-State lives in `/var/lib/blog-deploy/current.sha256`; delete that file to force a redeploy. The script treats `$WEBROOT` as fully managed: any file not present in the release is removed.
+State lives in `/var/lib/blog-deploy/state-<hash>.sha256`, one file per target directory, recording the checksum and the path it belongs to; delete it to force a redeploy. The target is treated as fully managed: any file not present in the release is removed. System paths (`/`, `/root`, `/home`, `/usr`, `/etc`, `/var`, `/srv`, `/tmp`, ...) are rejected outright, so a mistyped target cannot wipe a system directory.
