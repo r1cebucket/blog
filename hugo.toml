@@ -1,0 +1,33 @@
+baseURL = 'https://covfefe.magicno.de/'
+locale = 'en-us'
+title = 'Despite the constant negative press covfefe'
+theme = "PaperMod"
+timeZone = "Asia/Shanghai"
+enableRobotsTXT = true
+
+[pagination]
+pagerSize = 10
+
+[params]
+description = "something like covfefe"
+author = "ricebucket"
+defaultTheme = "auto"
+ShowReadingTime = true
+ShowShareButtons = false
+ShowCodeCopyButtons = true
+
+[params.homeInfoParams]
+Title = "hi"
+Content = "these are fezes"
+
+[[menu.main]]
+identifier = "posts"
+name = "posts"
+url = "/posts/"
+weight = 10
+
+[[menu.main]]
+identifier = "tags"
+name = "tags"
+url = "/tags/"
+weight = 20
