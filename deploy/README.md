@@ -63,3 +63,20 @@ Add an A record for `covfefe` pointing at the server's public IP. **Start with t
 - Caddy cannot obtain a certificate → check that port 80 is reachable and that the record is DNS-only
 - `sha256sum -c` fails → the download was truncated; re-run the two `curl` commands
 - Old files survive a deploy → `rsync` without `--delete` leaves them; the command above includes it
+
+## Automatic updates (optional)
+
+`scripts/deploy-from-release.sh` fetches only the release checksum, compares it with the last deployed one, and downloads the tarball only when they differ. Install it on the server:
+
+```bash
+sudo install -m 755 scripts/deploy-from-release.sh /usr/local/bin/blog-deploy.sh
+sudo /usr/local/bin/blog-deploy.sh          # first run deploys immediately
+```
+
+Run it hourly:
+
+```cron
+17 * * * * root /usr/local/bin/blog-deploy.sh >> /var/log/blog-deploy.log 2>&1
+```
+
+State lives in `/var/lib/blog-deploy/current.sha256`; delete that file to force a redeploy. The script treats `$WEBROOT` as fully managed: any file not present in the release is removed.
